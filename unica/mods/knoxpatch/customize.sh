@@ -84,3 +84,8 @@ if [ -f "$WORK_DIR/system/system/priv-app/KmxService/KmxService.apk" ]; then
         "smali/com/samsung/android/kmxservice/sdk/trustchain/util/IntegrityStatus.smali" "return" \
         'isNormal()Z' 'true'
 fi
+
+# Patch isCompromisedDevice check
+SMALI_PATCH "system" "system/priv-app/SecureFolder/SecureFolder.apk" \
+    "smali/com/samsung/knox/securefolder/provisioning/setup/viewmodel/WelcomeViewModel.smali" "return" \
+    "isCompromisedDevice()Z" "false"
