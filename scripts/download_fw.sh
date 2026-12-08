@@ -4,15 +4,12 @@
 
 # [
 source "$SRC_DIR/scripts/utils/firmware_utils.sh" || exit 1
-source "$TOOLS_DIR/venv/bin/activate" || exit 1
 
 FORCE=false
 
 FIRMWARES=()
 MODEL=""
 CSC=""
-IMEI=""
-SERIAL_NO=""
 LATEST_FIRMWARE=""
 ZIP_FILE=""
 
@@ -71,41 +68,6 @@ PRINT_USAGE()
     echo " -f, --force : Force firmware download" >&2
 }
 
-VERIFY_ODIN_PACKAGES()
-{
-    local FILE_NAME
-    local LENGTH
-    local STORED_HASH
-    local CALCULATED_HASH
-
-    while IFS= read -r f; do
-        FILE_NAME="$(basename "$f")"
-        LOG_STEP_IN "- Verifying $FILE_NAME..."
-
-        FILE_NAME="${FILE_NAME%.md5}"
-
-        # Samsung stores the output of `md5sum` at the very end of the file
-        LENGTH="32" # Length of MD5 hash
-        LENGTH="$((LENGTH + 2))" # 2 whitespace chars
-        LENGTH="$((LENGTH + ${#FILE_NAME}))" # File name without .md5 extension
-        LENGTH="$((LENGTH + 1))" # 1 newline char
-
-        STORED_HASH="$(tail -c "$LENGTH" "$f" | cut -d " " -f 1 -s)"
-        if [ ! "$STORED_HASH" ] || [[ "${#STORED_HASH}" != "32" ]]; then
-            LOG "\033[0;31m! Expected hash could not be parsed\033[0m"
-            exit 1
-        fi
-
-        CALCULATED_HASH="$(head -c-$LENGTH "$f" | md5sum | cut -d " " -f 1 -s)"
-
-        if [[ "$STORED_HASH" != "$CALCULATED_HASH" ]]; then
-            LOG "\033[0;31m! File is damaged\033[0m"
-            exit 1
-        fi
-
-        LOG_STEP_OUT
-    done < <(find "$ODIN_DIR/${MODEL}_${CSC}" -type f -name "*.md5")
-}
 # ]
 
 PREPARE_SCRIPT "$@"
@@ -151,11 +113,15 @@ for i in "${FIRMWARES[@]}"; do
     LOG "- Downloading firmware..."
     [ -f "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" ] && rm -rf "$ODIN_DIR/${MODEL}_${CSC}"
     mkdir -p "$ODIN_DIR/${MODEL}_${CSC}"
-    # Anan's samloader stores its logs in the current working directory, let's move into OUT_DIR just for this time
-    (
-    cd "$OUT_DIR" || exit 1
-    samloader -m "$MODEL" -r "$CSC" -i "$IMEI" -s "$SERIAL_NO" download -O "$ODIN_DIR/${MODEL}_${CSC}" 1> /dev/null || exit 1
-    )
+    mkdir -p "$TMP_DIR"
+
+    # Download samloader-rs
+    curl -sSLf "https://github.com/topjohnwu/samloader-rs/releases/download/2.2.0/samloader-v2.2.0-linux-x86_64.zip" -o "$TMP_DIR/samloader.zip" || exit 1
+	unzip -oq "$TMP_DIR/samloader.zip" -d "$TOOLS_DIR/bin"
+	chmod +x "$TOOLS_DIR/bin/samloader"
+
+	# Download firmware
+    samloader download --model "$MODEL" --region "$CSC" --out-dir "$ODIN_DIR/${MODEL}_${CSC}" || exit 1
 
     ZIP_FILE="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "*.zip" | sort -r | head -n 1)"
     if [ ! "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
@@ -166,13 +132,10 @@ for i in "${FIRMWARES[@]}"; do
     LOG "- Extracting $(basename "$ZIP_FILE")..."
     EVAL "unzip -o \"$ZIP_FILE\" -d \"$ODIN_DIR/${MODEL}_${CSC}\" && rm -rf \"$ZIP_FILE\"" || exit 1
 
-    VERIFY_ODIN_PACKAGES
-
     echo -n "$LATEST_FIRMWARE" > "$ODIN_DIR/${MODEL}_${CSC}/.downloaded"
 
     LOG_STEP_OUT; LOG_STEP_OUT
 done
 
-deactivate
 
 exit 0
