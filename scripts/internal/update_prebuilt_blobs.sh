@@ -45,20 +45,11 @@ UPDATE_BLOBS()
         fi
         FILE_PATH="$PREBUILTS_DIR/${i//system\/system\//system/}"
 
-        if [ ! -f "$FW_DIR/${MODEL}_${CSC}/$i" ]; then
-            LOGE "File not found: ${FW_DIR//$SRC_DIR\//}/${MODEL}_${CSC}/$i"
-            exit 1
-        fi
-
         LOG "- Updating prebuilts/samsung/$DEVICE/$i"
-
-        if [ ! -L "$FW_DIR/${MODEL}_${CSC}/$i" ] && \
-                [ "$(wc -c "$FW_DIR/${MODEL}_${CSC}/$i" | cut -d " " -f 1)" -gt "52428800" ]; then
-            EVAL "rm \"$FILE_PATH.\"*" || exit 1
-            EVAL "split -d -b 52428800 \"$FW_DIR/${MODEL}_${CSC}/$i\" \"$FILE_PATH.\"" || exit 1
-        else
-            EVAL "cp -a \"$FW_DIR/${MODEL}_${CSC}/$i\" \"$FILE_PATH\"" || exit 1
-        fi
+        cd "$FW_DIR/${MODEL}_${CSC}" \
+        && find . -type f -iname '*applock*' -exec cp --parents -t "$PREBUILTS_DIR" -- {} +
+        cd "$SRC_DIR"
+        EVAL "cp -a \"$FW_DIR/${MODEL}_${CSC}/$i\" \"$FILE_PATH\"" || exit 1
     done
 
     EVAL "cp -a \"$FW_DIR/${MODEL}_${CSC}/.extracted\" \"$PREBUILTS_DIR/.current\"" || exit 1
@@ -106,9 +97,5 @@ LOG_STEP_IN true "Extracting firmware"
 LOG_STEP_OUT
 
 LOG_STEP_IN true "Updating blobs"
-#UPDATE_BLOBS || exit 1
-(
-cd "$FW_DIR/${MODEL}_${CSC}" \
-  && find . -type f -iname '*applock*' -exec cp --parents -t "$PREBUILTS_DIR" -- {} +
-)
+UPDATE_BLOBS || exit 1
 exit 0
