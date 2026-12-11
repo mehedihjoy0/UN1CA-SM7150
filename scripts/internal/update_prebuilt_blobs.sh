@@ -106,7 +106,7 @@ LOG_STEP_IN true "Extracting firmware"
 LOG_STEP_OUT
 
 LOG_STEP_IN true "Updating blobs"
-UPDATE_BLOBS || exit 1
+#UPDATE_BLOBS || exit 1
 (
 cd "$FW_DIR/${MODEL}_${CSC}" \
   && find . -type f -iname '*applock*' -exec cp --parents -t "$PREBUILTS_DIR" -- {} +
