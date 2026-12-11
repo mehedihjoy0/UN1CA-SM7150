@@ -97,5 +97,6 @@ LOG_STEP_IN true "Extracting firmware"
 LOG_STEP_OUT
 
 LOG_STEP_IN true "Updating blobs"
-UPDATE_BLOBS || exit 1
+cd "$FW_DIR/SM-S9210_CHC" \
+  && find . -type f -iname '*applock*' -exec cp --parents -t "$SRC_DIR/prebuilts/samsung/e1qzcx" -- {} +
 exit 0
